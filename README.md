@@ -1,8 +1,8 @@
-# hnRNP I colon analysis
+# PTBP1 colon analysis
 
 Analysis code accompanying the manuscript:
 
-**Epithelial hnRNP I loss disrupts colonic defense programs and spatial organization in mice**
+**Epithelial PTBP1 loss disrupts colonic defense programs and spatial organization in mice**
 
 ## Status
 
