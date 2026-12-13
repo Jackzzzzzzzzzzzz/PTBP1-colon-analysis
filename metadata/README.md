@@ -16,7 +16,15 @@ Use the sample ID as the mouse identifier within Visium. Single-cell mouse IDs u
 
 ## Inputs for replay
 
-The archived exports are separate from Git. Put the `data/` folder beside `run.py`. For v2, check the 50 input files from the repository root with `shasum -a 256 -c data/PTBP1_replay_v2_SHA256.txt`. For the original archive use `data/PTBP1_replay_SHA256.txt` and `python run.py replay-v1`. Use only trusted R objects. Each command writes into `results/`.
+The archived exports are separate from Git. Put the extracted `data/` folder beside `run.py`. For v3, verify all 51 inputs from the repository root, then start the replay.
+
+```sh
+shasum -a 256 -c data/PTBP1_replay_v3_SHA256.txt
+python run.py replay --check
+python run.py replay
+```
+
+For v2, verify the 50 inputs with `data/PTBP1_replay_v2_SHA256.txt` and run the same replay command. For the original archive use `data/PTBP1_replay_SHA256.txt` and `python run.py replay-v1`. Use only trusted R objects. The analysis writes into `results/`.
 
 | Location under `data/` | Files and role |
 | --- | --- |
@@ -24,7 +32,8 @@ The archived exports are separate from Git. Put the `data/` folder beside `run.p
 | `validation/` | `mouse_values.csv`, 420 observations extracted from six [Prism archives](../analysis/validation/README.md). |
 | `scrna_seq/` | `iec_display.tsv`, `iec_sct.npz`, `iec_sct_genes.txt`, `iec_sct_cells.txt`, `regulon_auc.csv.gz`. See [formats and export](../analysis/scrna_seq/SCRNA_REPLAY.md). |
 | `spatial/` | `tissue_labels.tsv` with 27,638 keyed annotations, `shared_degs.csv` with the column `gene` and six paired-endpoint CSVs in `transects/`. The 15 PNGs under `he/` are optional for plots. |
-| `spatial/` in v2 | `domains_by_spot.tsv`, `domain_umap.tsv`, `epithelial_spots.tsv`, `visium_geometry.tsv` and `original_unrolling.tsv` from the [local export](../analysis/spatial/README.md#export-small-tables-from-local-seurat-files). See [5G–I](../analysis/spatial/DOMAINS.md) and [6B](../analysis/spatial/UNROLLING.md). |
+| `spatial/` from v2 onward | `domains_by_spot.tsv`, `domain_umap.tsv`, `epithelial_spots.tsv`, `visium_geometry.tsv` and `original_unrolling.tsv` from the [local export](../analysis/spatial/README.md#export-small-tables-from-local-seurat-files). See [5G–I](../analysis/spatial/DOMAINS.md) and [6B](../analysis/spatial/UNROLLING.md). |
+| `spatial/` in v3 | `state_scores.tsv` from [00_recover_scores.R](../analysis/spatial/00_recover_scores.R). Recomputed transfer scores for 11 states, normalized within each of 18,505 epithelial spots across 15 mice. See [6C–D and S11A,D](../analysis/spatial/UNROLLING.md#standalone-state-profiles) and [S11B–C](../analysis/spatial/README.md#goblet-scores-across-15-mice). |
 | `lymphoid/` | `lymphoid_reference.tsv` and `lymphoid_focus_review.tsv` for the reviewed C022 labels. `ring_mask_delta.tsv` for the historical surrounding-tissue mask. See [reviewed inputs](../analysis/lymphoid/README.md#reviewed-inputs). |
 | `lymphoid/` | `focus_umap.tsv`, `spot_umap.tsv`, `focus_markers.tsv` and `compartment_markers.tsv`. See [plotting fields](../analysis/lymphoid/README.md#replot-from-saved-summaries). |
 | `lymphoid/` | `cell2location_C022_substructure_composition_by_mouse.csv` for the [DZ-like B-cell comparison](../analysis/lymphoid/ABUNDANCE.md). |

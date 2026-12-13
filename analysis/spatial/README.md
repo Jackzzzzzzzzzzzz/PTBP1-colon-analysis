@@ -1,6 +1,6 @@
 # Visium epithelial analyses
 
-Run from the repository root. Figure 5 and Supplementary Figures S9–S11 use the 15 retained mice in [visium.tsv](../../metadata/visium.tsv). KO_691 was excluded before fitting. Each sample is one mouse. The scripts process slices in their original image order.
+Run from the repository root. The Visium cohort includes 15 retained mice in [visium.tsv](../../metadata/visium.tsv). KO_691 was excluded before fitting. Each sample is one mouse. Figures 6C–D and S11A,D use the six unrolled sections. S11B shows two representative sections and the S11C comparison uses all 15 mice.
 
 For raw reads, follow the [Space Ranger and STARsolo steps](../scrna_seq/ALIGNMENT.md). With saved annotations, use `python run.py domains` for [Figures 5G–I](DOMAINS.md) and [6B](UNROLLING.md#standalone-registration-and-figure-6b).
 
@@ -27,14 +27,22 @@ Copy the exported tables into `data/spatial/`. Step 02 uses `domains_by_spot.tsv
 
 ## Recover cell-state scores
 
-For Figures 6C–D and S11A,D, check for `state_scores.tsv` in the spot export first. The original crypt object may predate the label transfer. To get scores without recreating the large objects, open [00_recover_scores.R](00_recover_scores.R) in RStudio with Seurat 5 installed and click **Source**.
+The v3 replay includes `data/spatial/state_scores.tsv`. If the file is present, go straight to step 4. Otherwise check for it in the spot export first. The original crypt object may predate the label transfer. To get scores from saved objects, open [00_recover_scores.R](00_recover_scores.R) in RStudio with Seurat 5 installed and click **Source**.
 
 1. The script opens `ST_Crypts.rds` in `~/rds._file` or asks you to select it. It checks the 18,505 original epithelial IDs and looks for saved scores.
 2. If needed, supply `SC_Chen_IEC_Subset_JZ_Reanalyzed.rds` with the full set of 5,955 IECs. The smaller TF subset cannot supply this reference. The script checks the original labels and recomputes the scores using the same functions as step 06.
 3. The console prints the destination of `PTBP1_scores_saved_*.zip` or `PTBP1_scores_recomputed_*.zip`, normally on the Desktop. The original files remain unchanged. If ZIP creation is unavailable, the verified TSV remains in the output folder.
 4. Place `state_scores.tsv` under `data/spatial/` beside the registration inputs. Run `python run.py profiles`. See [profile outputs](UNROLLING.md#standalone-state-profiles).
 
-Recomputed scores can differ from the historical mapping. The export logic has been checked with original IDs and simulated scores. A fresh transfer on the original Seurat objects is unverified.
+The v3 table contains scores recomputed from the original Seurat objects. All 18,505 epithelial spot IDs and their sample assignments matched the saved image geometry. See the [unrolled figure checks](UNROLLING.md#standalone-state-profiles) for comparisons with Figures 6C–D and S11A,D.
+
+### Goblet scores across 15 mice
+
+Run `python run.py goblet` with `state_scores.tsv` and `visium_geometry.tsv` in `data/spatial/`. The [standalone calculation](09_goblet.py) uses the same cohort and normalization as step 06. It writes two recalculated panels, `FigS11C_Goblet_by_mouse.csv` and `FigS11C_Welch.csv` to `results/spatial/scores_only/`. It uses the original H&E images when present.
+
+S11B shows WT_698 and KO_685. All 3,049 plotted spot positions agree with the submitted sections, although individual score colors differ. For S11C the script normalizes the 11 prediction scores within each spot, averages the goblet score across all epithelial spots per mouse and compares eight WT with seven KO mice. Bars show mean ± SD. The two-sided Welch test reports KO minus WT with a 95% confidence interval. Scores describe similarity to a reference state.
+
+The recalculated scores give a lower mean in KO. The bar heights differ from the submitted S11C. An earlier script performed a separate transfer on six sections. Whether that mapping supplied the original S11B–C values remains unresolved. These two panels are labeled as recalculations.
 
 ## Optional reviewed epithelial labels
 

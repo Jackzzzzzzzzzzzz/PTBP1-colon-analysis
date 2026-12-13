@@ -72,72 +72,59 @@ align_scores <- function(df, md, transfer) {
   a
 }
 
-# Base R rendering for the two-table workflow. Both modes use the same fitted
-# curves, mouse-level summaries, colors and spot scores.
-draw_profiles <- function(z, selected, colors, path) {
+# Both the Seurat and standalone routes use these same plots.
+# In the depth display, reflect the WT profiles about x = 0. All scores
+# and tick labels retain their original nonnegative interpretation.
+draw_profiles <- function(z, selected, path) {
   horizontal <- z$axis[1] == "s"
-  pdf(path, width = 9.5, height = 5, useDingbats = FALSE)
+  colors <- c("Mid-MC"="#619CFF", "P-MC"="#00BA38", "D-MC"="#F8766D",
+              Stem="#619CFF", TAC="#F8766D", AP="#00BA38", Goblet="#7570B3",
+              "Krt13+Clu+ D-MC"="#B79F00", "Mature colonocytes"="#7570B3")
+  pdf(path, width = 9.5, height = 5.3, useDingbats = FALSE)
   on.exit(dev.off())
-  if (horizontal) {
-    layout(matrix(c(1,3,2,3), 2, byrow = TRUE), widths = c(4, 1.3))
-  } else {
-    layout(matrix(1:3, nrow = 1), widths = c(2,2,1.3))
+  frame <- if (horizontal) matrix(c(1,3,2,3), 2, byrow = TRUE) else matrix(1:2, nrow = 1)
+  layout(frame, widths = c(4, 1.25))
+  par(mgp = c(2.25, .62, 0), las = 1, tcl = -.28, cex = .94)
+  upper <- max(z$upper, z$score)
+  if (!horizontal) {
+    limit <- max(if (length(selected) == 3L) .5 else 1, ceiling(upper * 4)/4)
+    par(mar = c(4, 4.5, 2.5, .9))
+    plot(NA, xlim = c(-limit, limit), ylim = c(0,1), bty = "l", axes = FALSE,
+         xlab = "Mean prediction score", ylab = "Serosa to lumen (t)")
+    ticks <- seq(-limit,limit,by = if (limit == .5) .1 else .25)
+    axis(1, at = ticks, labels = format(round(abs(ticks),2), trim = TRUE))
+    axis(2, at = seq(0,1,.1))
+    abline(v = 0, col = "grey45")
+    mtext(c("WT", "KO"), side = 3, at = c(-.52, .52)*limit, line = .45, font = 2)
   }
-  par(mgp = c(2.2, .6, 0), las = 1, tcl = -.3, cex = .92)
-  top <- 1.04 * max(z$upper, z$score)
-  if (top == 0) top <- 1
-  for (g in c("WT", "KO")) {
-    par(mar = c(if (!horizontal || g == "KO") 3.5 else 1.9, 4.2, 2, .5))
+  for (g in c("WT","KO")) {
     if (horizontal) {
-      plot(NA, xlim = c(0,1), ylim = c(0,top), main = g, bty = "l",
-           ylab = "Mean score", xlab = if (g == "KO") "Proximal to distal (s)" else "")
-    } else {
-      plot(NA, xlim = c(0,top), ylim = c(0,1), main = g, bty = "l",
-           xlab = "Mean score", ylab = if (g == "WT") "Serosa to lumen (t)" else "")
+      par(mar = c(if (g == "KO") 3.7 else 1.9, 4.5, 1.9, .5))
+      plot(NA, xlim = c(0,1), ylim = c(0,1.04 * max(.75, upper)), main = g,
+           bty = "l", axes = FALSE, ylab = "Mean score",
+           xlab = if (g == "KO") "Proximal to distal (s)" else "")
+      axis(1, at = seq(0,1,.1), labels = g == "KO")
+      axis(2, at = seq(0, max(.75, upper), .25))
     }
-    for (state in selected) {
+    sign <- if (horizontal || g == "KO") 1 else -1
+    for (layer in c("ribbon","mean")) for (state in selected) {
       d <- z[z$genotype == g & z$state == state, ]
-      pos <- c(d$position, rev(d$position))
-      bounds <- c(d$lower, rev(d$upper))
-      fill <- adjustcolor(colors[state], alpha.f = .18)
-      if (horizontal) polygon(pos, bounds, col = fill, border = NA)
-      else polygon(bounds, pos, col = fill, border = NA)
-    }
-    for (state in selected) {
-      d <- z[z$genotype == g & z$state == state, ]
-      if (horizontal) lines(d$position, d$score, col = colors[state], lwd = 2)
-      else lines(d$score, d$position, col = colors[state], lwd = 2)
+      if (layer == "ribbon") {
+        pos <- c(d$position, rev(d$position))
+        bounds <- sign * c(d$lower, rev(d$upper))
+        fill <- adjustcolor(colors[state], alpha.f = .16)
+        if (horizontal) polygon(pos, bounds, col = fill, border = NA)
+        else polygon(bounds, pos, col = fill, border = NA)
+      } else {
+        if (horizontal) lines(d$position, d$score, col = colors[state], lwd = 2.5)
+        else lines(sign * d$score, d$position, col = colors[state], lwd = 2.5)
+      }
     }
   }
   par(mar = rep(0,4))
   plot.new()
-  legend("left", selected, col = colors[selected], lwd = 2, bty = "n",
-         y.intersp = 1.3, cex = .88)
-}
-
-draw_scores <- function(df, state, path) {
-  # Interpolate thirteen samples of the Matplotlib magma color map.
-  palette <- colorRampPalette(c("#000004", "#100b2d", "#2c115f", "#51127c",
-                               "#721f81", "#932b80", "#b73779", "#d8456c",
-                               "#f1605d", "#fc8961", "#feb078", "#fed799", "#fcfdbf"))(256)
-  pdf(path, width = 9, height = 4.9, useDingbats = FALSE)
-  on.exit(dev.off())
-  layout(matrix(c(1,3,2,3), 2, byrow = TRUE), widths = c(6,1))
-  par(oma = c(0,2.1,0,0), las = 1, mgp = c(2.1,.6,0), tcl = -.3, cex = .92)
-  for (g in c("WT", "KO")) {
-    z <- df[df$genotype == g, ]
-    par(mar = c(if (g == "KO") 3.5 else 1.9, 3.1, 2, .5))
-    plot(z$proxDist_rect, z$serosaLum_rect, xlim = c(0,1), ylim = c(0,1),
-         pch = 16, cex = .58, col = palette[1 + round(255*z$value)], main = g,
-         xlab = if (g == "KO") "Proximal to distal (s)" else "", ylab = "")
-  }
-  mtext("Serosa to lumen (t)", side = 2, outer = TRUE, las = 0, line = .5)
-  par(mar = c(5,1,5,1))
-  plot.new()
-  plot.window(xlim = c(0,1), ylim = c(0,1))
-  rect(0, (0:255)/256, .28, (1:256)/256, col = palette, border = NA)
-  axis(4, pos = .28, at = seq(0,1,.2), cex.axis = .85)
-  title(main = paste(state, "score"), cex.main = .9, line = .25)
+  legend("left", selected, col = colors[selected], lwd = 2.5, bty = "n",
+         title = "Cell state", y.intersp = 1.4, cex = .9)
 }
 
 run_profiles <- function() {
@@ -170,46 +157,21 @@ run_profiles <- function() {
   t <- profiles(df, states, "serosaLum_rect", "t")
   for (k in names(s))
     save_table(rbind(s[[k]], t[[k]]), paste0("score_bins_",k,".csv"))
-  colors <- c("P-MC"="#267ABF", "Mid-MC"="#009875", "D-MC"="#CD683B",
-              Stem="#267ABF", TAC="#CD683B", AP="#009875",
-              "Krt13+Clu+ D-MC"="#9C479F", Goblet="#C69614", "Mature colonocytes"="#6859A8")
   panel <- function(z, selected, name) {
     z <- z[z$state %in% selected, ]
-    if (scores_only)
-      return(draw_profiles(z, selected, colors, output(paste0(name, ".pdf"))))
-    z$genotype <- factor(z$genotype, c("WT","KO"))
-    z$state <- factor(z$state, selected)
-    horizontal <- z$axis[1] == "s"
-    p <- ggplot(z, aes(position, score, colour = state, fill = state)) +
-      geom_ribbon(aes(ymin = lower, ymax = upper), colour = NA, alpha = .18) +
-      geom_line(linewidth = .85) +
-      scale_color_manual(values = colors) + scale_fill_manual(values = colors) +
-      scale_x_continuous(limits = c(0,1), breaks = seq(0,1,.1)) +
-      theme_classic() + labs(y = "Mean prediction score", colour = NULL, fill = NULL)
-    if (horizontal) p <- p + facet_grid(genotype ~ .) + xlab("Proximal to distal (s)")
-    else p <- p + facet_grid(. ~ genotype) + coord_flip() + xlab("Serosa to lumen (t)")
-    save_plot(p, name, 8, 4.6)
+    draw_profiles(z, selected, output(paste0(name, ".pdf")))
   }
-  long <- c("P-MC","Mid-MC","D-MC")
+  long <- c("Mid-MC","P-MC","D-MC")
   deep <- c("Stem","TAC","AP")
   panel(s$smooth, long, "Fig6C_s")
   panel(t$smooth, deep, "Fig6C_t")
   panel(s$smooth, c(long,"Krt13+Clu+ D-MC","Goblet"), "FigS11A_s")
   panel(t$smooth, c(deep,"Mature colonocytes","Krt13+Clu+ D-MC"), "FigS11A_t")
-  df$genotype <- factor(df$genotype, c("WT","KO"))
+  source("analysis/spatial/score_hex.R", local = TRUE)
   for (k in c("TAC","Goblet")) {
     df$value <- states[[k]]
     name <- if (k == "TAC") "Fig6D_TAC" else "FigS11D_Goblet"
-    if (scores_only) {
-      draw_scores(df, k, output(paste0(name, ".pdf")))
-      next
-    }
-    p <- ggplot(df, aes(proxDist_rect, serosaLum_rect, colour = value)) +
-      geom_point(size = 1.4) + facet_grid(genotype ~ .) +
-      scale_colour_viridis_c(limits = c(0,1), option = "magma") +
-      labs(x = "Proximal to distal (s)", y = "Serosa to lumen (t)", colour = paste(k,"score")) +
-      theme_bw()
-    save_plot(p, name, 8, 4)
+    draw_score_hex(df, k, output(paste0(name, ".pdf")))
   }
 }
 

@@ -14,7 +14,7 @@ Rscript analysis/spatial/13_wgcna.R
 | 12 | `unrolled_spots.csv`, `projected.rds` | Figures 6C–D and S11A,D, scores per spot, bin means per mouse, summaries and smoothed profiles |
 | 13 | `unrolled.rds` | Figures 6F–H, network diagnostics, assignments, module eigengenes, interaction tests, gene profiles, GO results and `network.rds` |
 
-The six-section subset is recorded in [visium.tsv](../../metadata/visium.tsv). The 15-mouse goblet comparison and section maps in S11B–C belong to step 06. Ki-67 in 6E is a separate imaging experiment.
+The six-section subset is recorded in [visium.tsv](../../metadata/visium.tsv). For S11B–C, use step 06 or the [standalone goblet analysis](README.md#goblet-scores-across-15-mice). Ki-67 in 6E is a separate imaging experiment.
 
 ## Transects
 
@@ -70,7 +70,11 @@ Rscript analysis/spatial/12_state_profiles.R --scores-only
 
 Use the complete score table exported by [00_recover_scores.R](00_recover_scores.R) or [00_export_annotations.R](00_export_annotations.R). It must contain `spot_id`, `sample_id` and the eleven `prediction.score.*` columns with their original names. Step 12 verifies the set of 18,505 epithelial spot IDs from all 15 mice before matching the six unrolled sections by spot ID. It checks sample and genotype labels and both coordinate ranges. The submitted map contributes 3,250 spots, including those without a domain assignment.
 
-The standalone run writes six PDFs for Figures 6C–D and S11A,D, `unrolled_scores.csv` and the three `score_bins_*.csv` tables to `results/spatial/scores_only/`. It uses the same normalization, bin summaries and smoothing as the full workflow, with base R graphics. Neither the full analysis outputs nor the step 11 registration files are overwritten.
+The standalone run writes six PDFs for Figures 6C–D and S11A,D, `unrolled_scores.csv`, three `score_bins_*.csv` tables and two hexagon tables to `results/spatial/scores_only/`. The full workflow and the standalone run use the same normalization, smoothing and graphics. Run `python run.py profiles` to include standalone registration.
+
+**Profiles in 6C and S11A.** The longitudinal plots show WT above KO. The depth plots mirror WT to the left and KO to the right, with positive tick labels on both sides. With the v3 scores and saved coordinates, each of ten bins on either axis includes three mice per genotype. Across 32 curves, all 6,150 visible mean vertices agreed with the submitted PDFs within 0.00004 score units. The 12,800 ribbon boundaries agreed within 0.000045. Negative smoothed values are clipped at zero for display.
+
+**Maps in 6D and S11D.** [score_hex.R](score_hex.R) implements the original 100 × 40 hexagonal binning in base R. A hexagon shows the mean across spots within a genotype. The display omits 39 spots in bins centered outside the plot limits. All 3,250 spots remain in the profiles and exported scores. Each map shows 3,211 spots grouped into 2,704 hexagons. The fill colors of all 5,408 hexagons matched the corresponding 8-bit RGB values in the submitted PDFs. Color matching checks the rendering at the available precision. For the underlying means, spot counts and colors, see `Fig6D_TAC.csv` and `FigS11D_Goblet.csv`.
 
 ## Analysis details
 

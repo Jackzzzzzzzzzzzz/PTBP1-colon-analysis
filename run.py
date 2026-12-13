@@ -30,6 +30,7 @@ PHENO = V + "02_phenotypes.R"
 ARCHIVED = PREP + " --archived-iec"
 DOMAIN_REPLAY = T + "08_reviewed_domains.py"
 SCORES_ONLY = T + "12_state_profiles.R --scores-only"
+GOBLET = T + "09_goblet.py"
 PRISM = V + "04_prism.py --tidy data/validation/mouse_values.csv"
 REVIEWED = [S + name for name in ("06_reviewed_iec.py", "07_audit.py", "08_auc.py", "09_scores.py")]
 PROFILES = {
@@ -39,6 +40,7 @@ PROFILES = {
     "registration": [UNROLL + " --coordinates-only"],
     "domains": [DOMAIN_REPLAY, UNROLL + " --coordinates-only"],
     "profiles": [UNROLL + " --coordinates-only", SCORES_ONLY],
+    "goblet": [GOBLET],
     "core": [FREQ, FITC, TABLES, T + "07_reviewed_sections.py", L + "05_reviewed_plots.py",
                L + "12_dz_b_cells.py --mouse-table " + str(SUMMARY),
                L + "20_rings.R --archived", L + "24_he.py", L + "22_detection.R --archived",
@@ -145,8 +147,10 @@ def missing_inputs(steps):
     if DOMAIN_REPLAY in steps:
         required.update(ST / name for name in ("domains_by_spot.tsv", "domain_umap.tsv",
                                               "visium_geometry.tsv", "original_unrolling.tsv"))
-    if SCORES_ONLY in steps:
+    if SCORES_ONLY in steps or GOBLET in steps:
         required.add(ST / "state_scores.tsv")
+    if GOBLET in steps:
+        required.add(ST / "visium_geometry.tsv")
     if UNROLL + " --coordinates-only" in steps:
         required.update([ST / "tissue_labels.tsv", positions])
     if any(step.startswith(UNROLL) for step in steps):
@@ -170,7 +174,7 @@ def command(step):
     return [exe, script, *args]
 
 
-def verify(profile):
+def verify(profile, steps=()):
     # The first archive predates the original domain and unrolling exports.
     legacy = profile == "replay-v1"
     if legacy:
@@ -226,6 +230,30 @@ def verify(profile):
                   and sum(int(r["assigned"]) for r in qc) == 3250
                   and sum(int(r["with_domain"]) for r in qc) == 2988,
                   "6B saved coordinates and domain labels")
+    folder = Path("results/spatial/scores_only")
+    if SCORES_ONLY in steps:
+        spots = rows(folder / "unrolled_scores.csv")
+        check(len(spots) == sum(int(r["assigned"]) for r in qc), "unrolled spot count")
+        bins = rows(folder / "score_bins_summary.csv")
+        saved = all(r["coordinates"] == "saved" for r in qc)
+        check(bins and all(1 <= int(r["n"]) <= 3 and math.isfinite(float(r["score"])) and
+              (int(r["n"]) == 1 or math.isfinite(float(r["sem"]))) for r in bins),
+              "6C and S11A mouse summaries")
+        if saved:
+            check(len(bins) == 360 and all(int(r["n"]) == 3 for r in bins),
+                  "three mice per bin for saved coordinates")
+        for stem in ("Fig6D_TAC", "FigS11D_Goblet"):
+            cells = rows(folder / (stem + ".csv"))
+            check(len(cells) > 0 and all(0 <= float(r["mean_score"]) <= 1 for r in cells), stem)
+            if saved:
+                check(len(cells) == 2704 and sum(int(r["n_spots"]) for r in cells) == 3211,
+                      stem + " visible bins")
+    if GOBLET in steps:
+        mice = rows(folder / "FigS11C_Goblet_by_mouse.csv")
+        test = rows(folder / "FigS11C_Welch.csv")[0]
+        check(len(mice) == 15 and sum(int(r["n_spots"]) for r in mice) == 18505
+              and (int(test["n_WT"]), int(test["n_KO"])) == (8, 7)
+              and 0 <= float(test["p"]) <= 1, "S11C full-cohort recalculation")
 
 
 def main():
@@ -239,6 +267,11 @@ def main():
                         help="Use the original IEC Seurat object in place of scRNA gene preprocessing")
     args = parser.parse_args()
     steps = PROFILES[args.profile]
+    if args.profile == "replay":
+        if (ST / "state_scores.tsv").is_file() or Path("data/PTBP1_replay_v3_SHA256.txt").is_file():
+            steps = [*steps, SCORES_ONLY, GOBLET]
+        else:
+            print("No state_scores.tsv. Running the v2 replay without 6C–D or S11.", file=sys.stderr)
     if args.profile == "unroll" and (ST / "state_scores.tsv").is_file():
         steps = [s for s in steps if s != PREP]
     if args.archived_iec:
@@ -265,7 +298,7 @@ def main():
         result = subprocess.run(cmd, env=env)
         if result.returncode:
             raise SystemExit(f"Stopped at {cmd[1]} (exit {result.returncode})")
-    verify(args.profile)
+    verify(args.profile, steps)
     print(f"{args.profile} finished. See results/ for plots and tables.")
 
 
