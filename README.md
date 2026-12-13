@@ -1,79 +1,74 @@
-# PTBP1 colon analysis
+# PTBP1 and spatial organization of the mouse colon
 
-Analysis and figure code for Zhang et al., **Loss of the RNA-binding protein PTBP1 in intestinal epithelial cells disrupts spatial organization of the mouse colonic mucosa**. [Read the preprint](https://doi.org/10.64898/2026.12.07.771985).
+This repository contains the R and Python code for a study of intestinal epithelial *Ptbp1* deletion in mice. The analyses combine single-cell RNA sequencing and Visium spatial transcriptomics to map epithelial cell states along the length of the colon and from crypt base to surface. They also characterize lymphoid structures and gene expression in the surrounding mucosa.
 
-The study compares mice with intestinal epithelial *Ptbp1* deletion (KO) and controls (WT). The scripts cover the single-cell, Visium, lymphoid and experimental analyses. Each step reads named inputs and saves its outputs to disk. Run commands from the repository root.
+**Preprint** · Zhang R, et al. [Loss of the RNA-binding protein PTBP1 in intestinal epithelial cells disrupts spatial organization of the mouse colonic mucosa](https://doi.org/10.64898/2026.12.07.771985). *bioRxiv* (2026).
 
-## Start with an example
+## Figure guide
 
-With Python 3 and R on your PATH, run
+| Analysis | Main figures | Methods and outputs |
+| --- | --- | --- |
+| [Single-cell RNA sequencing](analysis/scrna_seq/README.md) | 2–4 | Epithelial cell states, trajectories, differential expression, regulon activity, [splice junctions and CLIP overlap](analysis/scrna_seq/SPLICING.md) |
+| [Spatial transcriptomics](analysis/spatial/README.md) | 5–6 | [Epithelial domains](analysis/spatial/DOMAINS.md), gene set enrichment, [spatial unrolling and co-expression](analysis/spatial/UNROLLING.md), goblet cell scores |
+| [Lymphoid structures](analysis/lymphoid/README.md) | 7A–J | Lymphoid foci, tissue compartments, [cell abundance](analysis/lymphoid/ABUNDANCE.md) and [spatial gene expression around lymphoid structures](analysis/lymphoid/RINGS.md) |
+| [Experimental validation](analysis/validation/README.md) | 1, 3, 6E, 7K | Mouse phenotypes, histology, qPCR, immunofluorescence, western blotting and intestinal permeability |
+
+Each guide describes the inputs, analysis steps and outputs for the main and supplementary figures.
+
+## Quick start
+
+Run the commands from the repository root with `python` (Python 3) and `Rscript` on your `PATH`. The Figure 7K example includes the fluorescence measurements and calibration standards. It requires no extra packages or data downloads.
 
 ```sh
 python run.py smoke
 ```
 
-This reproduces Figure 7K from the original self-contained FITC–dextran script. It exports the calibration, mouse-level concentrations and Welch test and checks the plasma difference of 0.298 µg/mL (95% CI 0.060–0.536). No study download or add-on package is required.
-
-## Find an analysis
-
-| Directory | Main figures | Contents |
-| --- | --- | --- |
-| [Single-cell RNA sequencing](analysis/scrna_seq/README.md) | 2–4 | IEC annotation, cell-state frequencies, regional and crypt-depth scores, trajectory, differential expression, regulons, [junctions and CLIP](analysis/scrna_seq/SPLICING.md) |
-| [Spatial transcriptomics](analysis/spatial/README.md) | 5–6 | Tissue and epithelial domains, expression, enrichment, splice junctions, label transfer, [unrolling and co-expression](analysis/spatial/UNROLLING.md) |
-| [Lymphoid structures](analysis/lymphoid/README.md) | 7A–J | Foci, compartments, pseudobulk analysis, [cell2location](analysis/lymphoid/ABUNDANCE.md) and [surrounding tissue](analysis/lymphoid/RINGS.md) |
-| [Experimental validation](analysis/validation/README.md) | 1, 3, 6E, 7K | Mouse phenotypes, histology, qPCR, immunofluorescence, Western blotting, permeability and supplementary-table checks |
-
-## Start from SRA or Visium reads
-
-The [alignment guide](analysis/scrna_seq/ALIGNMENT.md) connects six single-cell SRA runs and 15 retained Visium libraries to the analysis scripts. STARsolo generates single-cell gene and splice-junction counts. Space Ranger generates Visium expression matrices and coordinates. A second STARsolo workflow counts spatial junctions with the filtered barcodes from each section. Existing matrices can be used directly.
+The script writes the plot, calibration parameters, mouse-level concentrations and Welch test to `results/validation/permeability/`. At four hours, the expected mean difference in plasma FITC–dextran concentration between knockout (KO) and wild-type (WT) mice is **0.298 µg/mL** (KO minus WT, 95% CI 0.060–0.536).
 
 ## Reproduce figures from saved inputs
 
-The [input guide](metadata/README.md) describes the archived tables, sparse matrix, coordinates and images. These are distributed separately from the scripts. Place the extracted `data/` folder beside `run.py`. Follow [software setup](environments/README.md) for Python 3.12, R and the optional R image reader.
+The `replay` workflow generates selected figure panels and statistical tables from archived matrices, annotations, coordinates and assay measurements. These inputs are separate from the GitHub repository and the sequencing deposits.
+
+1. Follow the [software setup guide](environments/README.md#short-runs-and-figure-replay) for Python 3.12 and R.
+2. Arrange the files under `data/` beside [run.py](run.py) as described in the [input guide](metadata/README.md#inputs-for-replay).
+3. Check the inputs and run the workflow.
 
 ```sh
-python -m pip install -r environments/replay.txt
 python run.py replay --check
 python run.py replay
 ```
 
-With the v3 inputs, the replay runs 19 steps and writes 73 PDFs, estimates and audit tables under `results/`. The PDFs include separate panels, section checks and alternate views of the same data. The original figure layouts, manual schematics, microscopy crops and slide annotations are outside the workflow. With the older v2 inputs, the same command runs 17 steps and generates 65 PDFs.
+With the v3 inputs, the 19-step workflow writes individual panels, section maps and statistical tables under `results/`. The final figure layouts and slide annotations were prepared separately.
 
-- The [IEC replay](analysis/scrna_seq/SCRNA_REPLAY.md) recomputes gene tests from the saved SCT assay. It recovers all 403 pooled genes in Table S2 and both directional counts for all eight Figure 3A rows. The Krt13⁺Clu⁺ row compares two states across genotypes. The genotype-restricted analysis is retained separately.
-- The measurement replay uses 420 observations from six Prism projects. PTBP1 nuclear intensity (1K) and qPCR (3D, S4C) require the additional measurements in the [assay guide](analysis/validation/README.md#optional-reconstruction-from-assay-measurements).
-- The [spatial replay](analysis/spatial/DOMAINS.md) uses the recorded H&E scales and domain labels for 5G–I. The default 5H shows mouse means and SD. Its optional propeller test requires R and speckle. The [unrolling replay](analysis/spatial/UNROLLING.md) checks the six transect files against the saved map and reproduces 2,988 domain markers in 6B.
-- The [unrolled cell-state profiles and maps](analysis/spatial/UNROLLING.md#standalone-state-profiles) reproduce the displayed curves and hexagon colors in 6C–D and S11A,D. The [S11B–C recalculation](analysis/spatial/README.md#goblet-scores-across-15-mice) uses the full cohort. The historical scores for these two panels remain unconfirmed.
-- The lymphoid frequency analysis checks 93 foci across 15 sections and six exact permutation comparisons.
-- The Table S1–S6 checks redraw summaries from the workbook. Recomputing junction usage requires STARsolo junction matrices. The B-cell comparison starts from mouse-level posterior summaries. Spatial detection and enrichment use saved per-mouse tests and GO margins. See the corresponding guides for fresh fits.
+### Run a single analysis
 
-## Run selected workflows
+Choose a profile to generate just the outputs you need. For example, `profiles` produces the unrolled cell-state plots for Figures 6C–D and S11A,D.
 
-`python run.py PROFILE --plan` prints the commands. `--check` tests input paths and interpreters. It does not load large data or check package versions. Omit the flag to run. Each step starts a new R or Python process. The runner stops on failure. Reruns can replace results with the same names, so keep separate output copies for different inputs.
+```sh
+python run.py profiles --plan
+python run.py profiles --check
+python run.py profiles
+```
 
-| Profile | Starting point |
+Use `--plan` to preview commands and `--check` to verify input paths and interpreters. Check package versions separately. Run `python run.py --help` for the complete list of profiles. Rerunning a profile can overwrite its previous outputs.
+
+| Profile | Starting material |
 | --- | --- |
-| `smoke`, `tables`, `prism`, `iec` | Included example, submitted workbook, tidy mouse measurements or archived IEC inputs, respectively |
-| `frequencies` | Two local C022 tables for 7C and S13C |
-| `registration`, `core`, `replay` | Six transects alone with spot coordinates and tissue labels, the workbook and spatial summaries, or the complete replay inputs |
-| `replay-v1` | Original replay archive without the five spatial exports added in v2 |
-| `domains` | Reviewed 5G–I and 6B with saved domain labels, geometry and unrolled coordinates |
-| `profiles` | Registration inputs plus `data/spatial/state_scores.tsv` for 6C–D and S11A,D |
-| `goblet` | State scores and Visium geometry for the two section maps and the 15-mouse S11B–C recalculation |
-| `scrna`, `regulons` | Six STARsolo filtered gene matrices. Add `--archived-iec` to start from the annotated IEC Seurat object. Regulons also require the original loom or cisTarget references. |
-| `spatial`, `lymphoid` | Space Ranger outputs or archived filtered counts and coordinates |
-| `unroll`, `wgcna` | Spatial inputs and six transect files. State transfer in `unroll` also needs the single-cell reference unless saved scores are provided. |
-| `splicing` | Single-cell and spatial gene and junction matrices, GENCODE vM25 and the PTBP1 CLIP export |
-| `abundance` | Chen reference and 15 Visium H5 matrices for a fresh model fit |
-| `rings` | Filtered count matrix and archived coordinates for new spatial tests |
-| `validation` | Per-assay measurement CSVs and the included FITC assay |
-| `all` | Full analysis from processed matrices and all assay CSVs. Includes cross-platform overlaps and computationally intensive model fitting. |
+| `iec` | Archived single-cell expression matrix, cell annotations, regulon scores and supplementary workbook |
+| `domains`, `registration`, `profiles`, `goblet` | Spatial coordinates and the labels, transects or prediction scores specified in the [spatial guide](analysis/spatial/README.md) |
+| `frequencies` | [Reviewed lymphoid focus assignments and classifications](analysis/lymphoid/README.md#reviewed-inputs) |
+| `prism` | [Mouse measurements exported from Prism](analysis/validation/README.md#figures-1-3-6e-and-s4--replay-from-prism) |
+| `tables` | [Supplementary workbook](analysis/validation/README.md#submitted-tables) |
+| `validation` | [Individual assay measurements](analysis/validation/README.md#optional-reconstruction-from-assay-measurements) and the included FITC–dextran example |
 
-Use `python run.py all --plan` to inspect the full run order. The `all` profile starts after [alignment](analysis/scrna_seq/ALIGNMENT.md) and image quantification. The complete raw-input workflow has not been executed end to end with every original file. Refit cluster labels, stochastic results, database releases and manual selections require review against the provided checkpoints.
+## Reanalyze sequencing data
 
-## Data access
+The [alignment guide](analysis/scrna_seq/ALIGNMENT.md) covers SRA retrieval, STARsolo gene and splice-junction counts, and Space Ranger processing. If you already have count matrices, start with the relevant analysis guide above.
 
-- Single-cell RNA sequencing, three mice per genotype — [BioProject PRJNA1027348](https://www.ncbi.nlm.nih.gov/bioproject/PRJNA1027348).
-- Visium, eight WT and seven KO sections retained — [GEO GSE352550](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE352550) and [BioProject PRJNA1552152](https://www.ncbi.nlm.nih.gov/bioproject/PRJNA1552152). Access follows the deposit release schedule.
+| Dataset | Study design | Accession and sample identifiers |
+| --- | --- | --- |
+| Single-cell RNA sequencing | 3 WT and 3 KO mice | [PRJNA1027348](https://www.ncbi.nlm.nih.gov/bioproject/PRJNA1027348) · [SRA runs](metadata/scrna.tsv) |
+| Visium spatial transcriptomics | 8 WT and 7 KO mice, including 3 per genotype for unrolling | [GSE352550](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE352550) · [PRJNA1552152](https://www.ncbi.nlm.nih.gov/bioproject/PRJNA1552152) · [Section identifiers](metadata/visium.tsv) |
 
-The [single-cell manifest](metadata/scrna.tsv) maps the six SRA runs to mice. The [Visium manifest](metadata/visium.tsv) maps raw library names to final analysis IDs and identifies the three WT and three KO mice used for unrolling. Public sequencing deposits and derived figure inputs have different file formats. See each analysis guide for the expected files.
-
+Access to sequencing files follows each repository’s release schedule.
+For analysis from processed matrices, set up the [R and Python environments](environments/README.md#reanalysis-in-r). Run `python run.py all --plan` to inspect the analysis order after alignment and image quantification. The full workflow also requires assay measurements, reference files and annotations described in the individual guides.
