@@ -40,21 +40,125 @@ profiles <- function(df, scores, coordinate, axis) {
   list(mouse = per_mouse, summary = do.call(rbind, raw), smooth = do.call(rbind, smooth))
 }
 
+# This route uses the same input checks and normalization as the score export.
+# The 18,505-spot fingerprint protects against an incomplete or unrelated map.
+read_score_table <- function(path, transfer) {
+  tab <- read.delim(path, check.names = FALSE, stringsAsFactors = FALSE)
+  if (anyDuplicated(names(tab)) || !all(c("spot_id", "sample_id", transfer$fields) %in% names(tab)) ||
+      anyDuplicated(tab$spot_id) || anyNA(tab$spot_id) || anyNA(tab$sample_id))
+    stop("Expected unique spot IDs, sample IDs and all eleven prediction columns in ", path)
+  rownames(tab) <- tab$spot_id
+  ids <- transfer$spot_keys(tab)
+  scores <- transfer$normalize(as.matrix(tab[transfer$fields]), ids$spot_id)
+  data.frame(sample_id = ids$sample_id, scores, row.names = ids$spot_id, check.names = FALSE)
+}
+
+align_scores <- function(df, md, transfer) {
+  required <- c("spot", "sample_id", "genotype", "proxDist_rect", "serosaLum_rect")
+  if (!all(required %in% names(df)) || anyNA(df[required]) || anyDuplicated(df$spot) ||
+      !setequal(df$sample_id, c("WT_713", "WT_699", "WT_698", "KO_685", "KO_709", "KO_697")) ||
+      any(df$genotype != sub("_.*", "", df$sample_id)) ||
+      any(sub("_[^_]+$", "", df$spot) != df$sample_id))
+    stop("Check spot IDs, six sample IDs and genotypes in the unrolled coordinates.")
+  coords <- as.matrix(df[c("proxDist_rect", "serosaLum_rect")])
+  if (!is.numeric(coords) || any(!is.finite(coords)) || any(coords < 0 | coords > 1))
+    stop("Unrolled s and t must lie in [0, 1].")
+  if (!all(c("sample_id", transfer$fields) %in% names(md)) ||
+      !all(df$spot %in% rownames(md)) ||
+      !identical(as.character(md[df$spot, "sample_id"]), as.character(df$sample_id)))
+    stop("Prediction columns or assigned spot IDs do not match the state transfer.")
+  a <- transfer$normalize(as.matrix(md[df$spot, transfer$fields, drop = FALSE]), df$spot)
+  colnames(a) <- transfer$states
+  a
+}
+
+# Base R rendering for the two-table workflow. Both modes use the same fitted
+# curves, mouse-level summaries, colors and spot scores.
+draw_profiles <- function(z, selected, colors, path) {
+  horizontal <- z$axis[1] == "s"
+  pdf(path, width = 9.5, height = 5, useDingbats = FALSE)
+  on.exit(dev.off())
+  if (horizontal) {
+    layout(matrix(c(1,3,2,3), 2, byrow = TRUE), widths = c(4, 1.3))
+  } else {
+    layout(matrix(1:3, nrow = 1), widths = c(2,2,1.3))
+  }
+  par(mgp = c(2.2, .6, 0), las = 1, tcl = -.3, cex = .92)
+  top <- 1.04 * max(z$upper, z$score)
+  if (top == 0) top <- 1
+  for (g in c("WT", "KO")) {
+    par(mar = c(if (!horizontal || g == "KO") 3.5 else 1.9, 4.2, 2, .5))
+    if (horizontal) {
+      plot(NA, xlim = c(0,1), ylim = c(0,top), main = g, bty = "l",
+           ylab = "Mean score", xlab = if (g == "KO") "Proximal to distal (s)" else "")
+    } else {
+      plot(NA, xlim = c(0,top), ylim = c(0,1), main = g, bty = "l",
+           xlab = "Mean score", ylab = if (g == "WT") "Serosa to lumen (t)" else "")
+    }
+    for (state in selected) {
+      d <- z[z$genotype == g & z$state == state, ]
+      pos <- c(d$position, rev(d$position))
+      bounds <- c(d$lower, rev(d$upper))
+      fill <- adjustcolor(colors[state], alpha.f = .18)
+      if (horizontal) polygon(pos, bounds, col = fill, border = NA)
+      else polygon(bounds, pos, col = fill, border = NA)
+    }
+    for (state in selected) {
+      d <- z[z$genotype == g & z$state == state, ]
+      if (horizontal) lines(d$position, d$score, col = colors[state], lwd = 2)
+      else lines(d$score, d$position, col = colors[state], lwd = 2)
+    }
+  }
+  par(mar = rep(0,4))
+  plot.new()
+  legend("left", selected, col = colors[selected], lwd = 2, bty = "n",
+         y.intersp = 1.3, cex = .88)
+}
+
+draw_scores <- function(df, state, path) {
+  # Interpolate thirteen samples of the Matplotlib magma color map.
+  palette <- colorRampPalette(c("#000004", "#100b2d", "#2c115f", "#51127c",
+                               "#721f81", "#932b80", "#b73779", "#d8456c",
+                               "#f1605d", "#fc8961", "#feb078", "#fed799", "#fcfdbf"))(256)
+  pdf(path, width = 9, height = 4.9, useDingbats = FALSE)
+  on.exit(dev.off())
+  layout(matrix(c(1,3,2,3), 2, byrow = TRUE), widths = c(6,1))
+  par(oma = c(0,2.1,0,0), las = 1, mgp = c(2.1,.6,0), tcl = -.3, cex = .92)
+  for (g in c("WT", "KO")) {
+    z <- df[df$genotype == g, ]
+    par(mar = c(if (g == "KO") 3.5 else 1.9, 3.1, 2, .5))
+    plot(z$proxDist_rect, z$serosaLum_rect, xlim = c(0,1), ylim = c(0,1),
+         pch = 16, cex = .58, col = palette[1 + round(255*z$value)], main = g,
+         xlab = if (g == "KO") "Proximal to distal (s)" else "", ylab = "")
+  }
+  mtext("Serosa to lumen (t)", side = 2, outer = TRUE, las = 0, line = .5)
+  par(mar = c(5,1,5,1))
+  plot.new()
+  plot.window(xlim = c(0,1), ylim = c(0,1))
+  rect(0, (0:255)/256, .28, (1:256)/256, col = palette, border = NA)
+  axis(4, pos = .28, at = seq(0,1,.2), cex.axis = .85)
+  title(main = paste(state, "score"), cex.main = .9, line = .25)
+}
+
 run_profiles <- function() {
-  source("analysis/spatial/common.R")
-  df <- read.csv(output("unrolled_spots.csv"))
-  md <- readRDS(output("projected.rds"))[[]]
-  labels <- c("Stem", "TACs", "TrC", "Mid-MC", "IC-P MC", "IQ-P MC", "IC-D MC",
-              "IQ-D MC", "Krt13+Clu+ D-MC", "Goblet", "EECs")
-  keys <- paste0("prediction.score.", labels)
-  stopifnot(!anyDuplicated(df$spot), all(df$spot %in% rownames(md)),
-            all(keys %in% names(md)), length(unique(df$sample_id)) == 6L)
-  a <- as.matrix(md[df$spot, keys, drop = FALSE])
-  colnames(a) <- labels
-  a[is.na(a)] <- 0
-  if (any(a < 0) || any(!is.finite(a)) || any(rowSums(a) == 0))
-    stop("Check state transfer. Invalid or all-zero predictions for assigned spots.")
-  a <- a / rowSums(a)
+  transfer <- local({
+    .ptbp1_score_api <- TRUE
+    source("analysis/spatial/00_recover_scores.R", local = TRUE)$value
+  })
+  scores_only <- "--scores-only" %in% commandArgs(trailingOnly = TRUE)
+  if (scores_only) {
+    df <- read.csv("results/spatial/registration_only/unrolled_spots.csv")
+    md <- read_score_table("data/spatial/state_scores.tsv", transfer)
+    outdir <- "results/spatial/scores_only"
+    dir.create(outdir, recursive = TRUE, showWarnings = FALSE)
+    output <- function(name) file.path(outdir, name)
+    save_table <- function(x, name) write.csv(x, output(name), row.names = FALSE)
+  } else {
+    source("analysis/spatial/common.R")
+    df <- read.csv(output("unrolled_spots.csv"))
+    md <- readRDS(output("projected.rds"))[[]]
+  }
+  a <- align_scores(df, md, transfer)
   states <- list(Stem = a[,"Stem"], TAC = a[,"TACs"], AP = a[,"TrC"],
                  "Mid-MC" = a[,"Mid-MC"], "P-MC" = a[,"IC-P MC"] + a[,"IQ-P MC"],
                  "D-MC" = a[,"IC-D MC"] + a[,"IQ-D MC"],
@@ -71,6 +175,8 @@ run_profiles <- function() {
               "Krt13+Clu+ D-MC"="#9C479F", Goblet="#C69614", "Mature colonocytes"="#6859A8")
   panel <- function(z, selected, name) {
     z <- z[z$state %in% selected, ]
+    if (scores_only)
+      return(draw_profiles(z, selected, colors, output(paste0(name, ".pdf"))))
     z$genotype <- factor(z$genotype, c("WT","KO"))
     z$state <- factor(z$state, selected)
     horizontal <- z$axis[1] == "s"
@@ -93,12 +199,17 @@ run_profiles <- function() {
   df$genotype <- factor(df$genotype, c("WT","KO"))
   for (k in c("TAC","Goblet")) {
     df$value <- states[[k]]
+    name <- if (k == "TAC") "Fig6D_TAC" else "FigS11D_Goblet"
+    if (scores_only) {
+      draw_scores(df, k, output(paste0(name, ".pdf")))
+      next
+    }
     p <- ggplot(df, aes(proxDist_rect, serosaLum_rect, colour = value)) +
       geom_point(size = 1.4) + facet_grid(genotype ~ .) +
       scale_colour_viridis_c(limits = c(0,1), option = "magma") +
       labs(x = "Proximal to distal (s)", y = "Serosa to lumen (t)", colour = paste(k,"score")) +
       theme_bw()
-    save_plot(p, if (k == "TAC") "Fig6D_TAC" else "FigS11D_Goblet", 8, 4)
+    save_plot(p, name, 8, 4)
   }
 }
 

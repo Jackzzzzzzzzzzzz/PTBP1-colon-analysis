@@ -3,9 +3,6 @@
 # add interleaved fractional IDs and extra lines at either end.
 original_n <- c(WT_713 = 681, WT_699 = 435, WT_698 = 1259,
                 KO_685 = 296, KO_709 = 424, KO_697 = 383)
-# Only for the archived coordinate table. See UNROLLING.md for provenance.
-estimated_extent <- c(WT_713 = 2193, WT_699 = 2175, WT_698 = 2213,
-                      KO_685 = 2270, KO_709 = 2249, KO_697 = 2197)
 
 read_axes <- function(id, folder, revision = "manuscript") {
   csv <- file.path(folder, paste0(id, ".csv"))
@@ -102,31 +99,28 @@ spot_geometry <- function(id, z, folder) {
     if (!all(is.finite(coords))) stop("Invalid Seurat coordinates in ", id)
     # The domain-only object lacks mixed spots. Only extend the scale to those
     # spots if every shared position matches the full-resolution checkpoint.
-    if (nrow(g) < nrow(z)) {
+    if (all(c("x_original", "y_original") %in% names(z))) {
       xy <- as.matrix(z[, c("x_original", "y_original")])
       if (!all(is.finite(xy)) || max(abs(xy[g$spot_id, , drop = FALSE] - coords)) > 1e-4)
-        stop("Partial Seurat geometry differs from archived positions in ", id)
-    } else {
-      xy <- coords[match(rownames(z), g$spot_id), , drop = FALSE]
-    }
+        stop("Seurat geometry differs from archived positions in ", id)
+    } else if (nrow(g) < nrow(z)) stop("Missing coordinates for mixed spots in ", id)
+    if (nrow(g) == nrow(z)) xy <- coords[match(rownames(z), g$spot_id), , drop = FALSE]
     list(x = xy[,1] * scale, y = xy[,2] * scale, radius = diameter * scale / 2,
          scale = scale, source = "Seurat image")
   } else {
-    # The checkpoint lacks the Space Ranger scaling JSON. Never use low-res
-    # or pitch-normalized columns in place of original image coordinates.
+    # Original per-section Seurat parameters also apply to the archived table.
+    # All 18,505 shared full-resolution positions were verified by spot ID.
     if (!all(c("x_original","y_original") %in% names(z)))
       stop("Missing Space Ranger geometry for ", id, ". See UNROLLING.md.")
     xy <- as.matrix(z[, c("x_original", "y_original")])
-    stopifnot(nrow(xy) > 1L, all(is.finite(xy)))
-    # Up to 1,866 epithelial spots per section in the checkpoint.
-    distances <- as.matrix(dist(xy))
-    diag(distances) <- Inf
-    pitch <- median(apply(distances, 1L, min))
-    if (abs(pitch - 27) > 3) stop("Unexpected checkpoint coordinate units for ", id)
-    s <- 2000 / estimated_extent[[id]]
-    warning(id, " uses approximate checkpoint geometry. Verify against Space Ranger.")
-    list(x = xy[,1] * s, y = xy[,2] * s, radius = .325 * pitch * s,
-         scale = s, source = "estimated checkpoint")
+    h <- read.delim("metadata/he_registration.tsv")
+    h <- h[h$sample_id == id, ]
+    s <- h$tissue_hires_scalef
+    diameter <- h$spot_diameter_fullres
+    stopifnot(nrow(h) == 1L, length(s) == 1L, length(diameter) == 1L,
+              all(is.finite(c(xy, s, diameter))), s > 0, diameter > 0)
+    list(x = xy[,1] * s, y = xy[,2] * s, radius = diameter * s / 2,
+         scale = s, source = "archived Seurat scale")
   }
 }
 
@@ -187,6 +181,41 @@ read_saved <- function(path, md, ids) {
   x
 }
 
+# Replay Figure 6B without loading Seurat. Names and symbols follow the figure.
+draw_domain_map <- function(df, palette, destination) {
+  shapes <- setNames(c(16, 17, 15, 18, 8, 3), names(original_n))
+  d <- df[df$domain %in% names(palette), ]
+  stopifnot(setequal(unique(d$sample_id), names(shapes)))
+  pdf(destination, width = 10, height = 5.3, useDingbats = FALSE)
+  on.exit(dev.off())
+  layout(matrix(c(1, 3, 2, 3), nrow = 2L, byrow = TRUE),
+         widths = c(4, 1.35), heights = c(1, 1.2))
+  par(oma = c(.2, 2.1, .5, .2), las = 1, mgp = c(2.1, .55, 0), tcl = -.3)
+  for (group in c("WT", "KO")) {
+    z <- d[d$genotype == group, ]
+    z <- z[order(match(z$sample_id, names(shapes))), ]
+    par(mar = c(if (group == "KO") 3.4 else .8, 3.1, 2, .6))
+    plot(NA, xlim = c(0, 1), ylim = c(0, 1), axes = FALSE, xlab = "", ylab = "")
+    abline(h = seq(0, 1, .25), v = seq(0, 1, .1), col = "#E6E9EE", lwd = .6)
+    axis(2, at = seq(0, 1, .25), cex.axis = .82)
+    if (group == "KO") {
+      axis(1, at = seq(0, 1, .1), cex.axis = .82)
+      mtext("Proximal to distal (s)", side = 1, line = 2)
+    }
+    points(z$proxDist_rect, z$serosaLum_rect, pch = shapes[z$sample_id],
+           col = grDevices::adjustcolor(palette[z$domain], alpha.f = .9), cex = .56)
+    box(col = "#52616B")
+    title(main = group, line = .5, cex.main = 1.05)
+  }
+  mtext("Serosa to lumen (t)", side = 2, outer = TRUE, las = 0, line = .5)
+  par(mar = c(0,0,0,0))
+  plot.new()
+  legend("topleft", inset = c(0,.04), title = "Mouse", legend = names(shapes),
+         pch = shapes, col = "#263741", bty = "n", cex = .88, y.intersp = 1.2)
+  legend("bottomleft", inset = c(0,.04), title = "Epithelial domain", legend = names(palette),
+         pch = 16, col = palette, bty = "n", cex = .88, y.intersp = 1.2)
+}
+
 run_unroll <- function() {
   geometry_only <- "--coordinates-only" %in% commandArgs(trailingOnly = TRUE)
   if (geometry_only) {
@@ -203,6 +232,20 @@ run_unroll <- function() {
                      x_original = xy$original_coord_x, y_original = xy$original_coord_y,
                      genotype = manifest$genotype[match(xy$sample_id, manifest$sample_id)],
                      Spatial_Epithelium_Cluster = NA_character_)[is_epi, ]
+    domain_colors <- c("Proximal Crypt Top" = "#00BA38", "Proximal Crypt Base" = "#F564E3",
+                       "Middle Crypt Top" = "#B79F00", "Middle Crypt Base" = "#619CFF",
+                       "Distal Crypt Top" = "#F8766D", "Distal Crypt Base" = "#00BFC4")
+    domains_path <- file.path(indir, "domains_by_spot.tsv")
+    if (file.exists(domains_path)) {
+      ann <- read.delim(domains_path)
+      need <- c("spot_id", "sample_id", "Spatial_Epithelium_Cluster")
+      if (!all(need %in% names(ann)) || anyDuplicated(ann$spot_id) ||
+          !all(ann$spot_id %in% rownames(md)) ||
+          any(ann$sample_id != md[ann$spot_id, "sample_id"]) ||
+          !setequal(na.omit(ann$Spatial_Epithelium_Cluster), names(domain_colors)))
+        stop("Check the epithelial IDs, samples and six domain labels in domains_by_spot.tsv.")
+      md$Spatial_Epithelium_Cluster <- ann$Spatial_Epithelium_Cluster[match(rownames(md), ann$spot_id)]
+    }
     save_table <- function(x, name) write.csv(x, file.path(outdir, name), row.names = FALSE)
   } else {
     source("analysis/spatial/common.R")
@@ -227,10 +270,17 @@ run_unroll <- function() {
     a <- read_axes(id, file.path(indir, "transects"), revset)
     g <- spot_geometry(id, z, indir)
     m <- project_spots(a, g$x, g$y, g$radius)
+    recomputed <- !is.na(m$proxDist_rect)
+    common <- divergent <- NA_integer_
     if (!is.null(saved)) {
       original <- saved[rownames(z), names(m), drop = FALSE]
+      common <- sum(recomputed & !is.na(original$proxDist_rect))
+      delta <- sqrt((original$proxDist_rect - m$proxDist_rect)^2 +
+                    (original$serosaLum_rect - m$serosaLum_rect)^2)
+      divergent <- sum(delta > .001, na.rm = TRUE)
       save_table(data.frame(spot = rownames(z), original,
-                            recomputed_s = m$proxDist_rect, recomputed_t = m$serosaLum_rect),
+                            recomputed_s = m$proxDist_rect, recomputed_t = m$serosaLum_rect,
+                            recomputed_column = m$column_id, displacement = delta),
                  paste0("registration/", id, "_comparison.csv"))
       m <- original
     }
@@ -244,14 +294,20 @@ run_unroll <- function() {
                            source = g$source, scale = g$scale, radius = g$radius,
                            coordinates = if (is.null(saved)) "recomputed" else "saved",
                            epithelial = nrow(z), assigned = sum(ok),
-                           with_domain = if (geometry_only) NA_integer_ else
-                             sum(ok & domain %in% names(domain_colors)))
+                           with_domain = if (all(is.na(domain))) NA_integer_ else
+                             sum(ok & domain %in% names(domain_colors)),
+                           recomputed = sum(recomputed), shared = common,
+                           displacement_gt_0.001 = divergent)
   }
   df <- do.call(rbind, maps)
   save_table(do.call(rbind, qc), "unroll_qc.csv")
   df <- df[!is.na(df$proxDist_rect), ]
   save_table(df, "unrolled_spots.csv")
-  if (geometry_only) return(invisible(df))
+  if (geometry_only) {
+    if (file.exists(domains_path))
+      draw_domain_map(df, domain_colors, file.path(outdir, "Fig6B_domains.pdf"))
+    return(invisible(df))
+  }
   cols <- c("column_id", "proxDist_rect", "serosaLum_rect", "dist_line_rect")
   rownames(df) <- df$spot
   sub <- subset(obj, cells = df$spot)

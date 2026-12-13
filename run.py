@@ -28,6 +28,8 @@ SCENIC = S + "04_scenic.py"
 UNROLL = T + "11_unroll.R"
 PHENO = V + "02_phenotypes.R"
 ARCHIVED = PREP + " --archived-iec"
+DOMAIN_REPLAY = T + "08_reviewed_domains.py"
+SCORES_ONLY = T + "12_state_profiles.R --scores-only"
 PRISM = V + "04_prism.py --tidy data/validation/mouse_values.csv"
 REVIEWED = [S + name for name in ("06_reviewed_iec.py", "07_audit.py", "08_auc.py", "09_scores.py")]
 PROFILES = {
@@ -35,6 +37,8 @@ PROFILES = {
     "frequencies": [FREQ],
     "tables": [TABLES],
     "registration": [UNROLL + " --coordinates-only"],
+    "domains": [DOMAIN_REPLAY, UNROLL + " --coordinates-only"],
+    "profiles": [UNROLL + " --coordinates-only", SCORES_ONLY],
     "core": [FREQ, FITC, TABLES, T + "07_reviewed_sections.py", L + "05_reviewed_plots.py",
                L + "12_dz_b_cells.py --mouse-table " + str(SUMMARY),
                L + "20_rings.R --archived", L + "24_he.py", L + "22_detection.R --archived",
@@ -51,7 +55,8 @@ PROFILES = {
     "unroll": [PREP, TISSUE, DOMAINS, TRANSFER, UNROLL, T + "12_state_profiles.R", T + "13_wgcna.R"],
     "wgcna": [TISSUE, DOMAINS, UNROLL, T + "13_wgcna.R"],
 }
-PROFILES["replay"] = [*PROFILES["core"], PRISM, *REVIEWED]
+PROFILES["replay"] = [*PROFILES["core"], DOMAIN_REPLAY, PRISM, *REVIEWED]
+PROFILES["replay-v1"] = [*PROFILES["core"], PRISM, *REVIEWED]
 PROFILES["splicing"] = [PREP, S + "21_marvel.R", S + "22_junction_validation.R", S + "23_clip.R",
                         *PROFILES["spatial"], T + "20_marvel.R", T + "21_junction_overlap.R"]
 PROFILES["all"] = list(dict.fromkeys([
@@ -137,6 +142,11 @@ def missing_inputs(steps):
                         ("focus_umap", "spot_umap", "focus_markers", "compartment_markers"))
         required.add(ST / "shared_degs.csv")
         required.update([positions, SUMMARY, LS / "ring_tests.rds", LS / "ring_go.csv"])
+    if DOMAIN_REPLAY in steps:
+        required.update(ST / name for name in ("domains_by_spot.tsv", "domain_umap.tsv",
+                                              "visium_geometry.tsv", "original_unrolling.tsv"))
+    if SCORES_ONLY in steps:
+        required.add(ST / "state_scores.tsv")
     if UNROLL + " --coordinates-only" in steps:
         required.update([ST / "tissue_labels.tsv", positions])
     if any(step.startswith(UNROLL) for step in steps):
@@ -161,6 +171,11 @@ def command(step):
 
 
 def verify(profile):
+    # The first archive predates the original domain and unrolling exports.
+    legacy = profile == "replay-v1"
+    if legacy:
+        profile = "replay"
+
     def check(ok, name):
         if not ok:
             raise SystemExit("Result differs from study reference for " + name)
@@ -195,9 +210,22 @@ def verify(profile):
         check((int(p["extreme"]), int(p["permutations"])) == (86, 3003), "7G")
         check(sum(int(r["n_methods"]) >= 2 for r in rows(d / "replay/Fig7H_overlap.csv")) == 47, "7H")
         check(len(rows(d / "replay/GO_BP.csv")) == 16221, "7I")
-    if profile in ("registration", "replay", "core"):
+    if not legacy and profile in ("domains", "replay"):
+        props = rows("results/spatial/replay/domains_by_mouse.csv")
+        check(len(props) == 90 and sum(int(r["spots"]) for r in props) == 16446,
+              "5G–I retained domain spots")
+        summary = rows("results/spatial/replay/domains_summary.csv")
+        for g, m in [("WT", .1892598), ("KO", .4606787)]:
+            x = [r for r in summary if r["domain"] == "Distal Crypt Base" and r["genotype"] == g]
+            check(len(x) == 1 and abs(float(x[0]["mean"]) - m) < 1e-6, "5H distal crypt base")
+    if profile in ("registration", "replay", "domains", "profiles", "core"):
         qc = rows("results/spatial/registration_only/unroll_qc.csv")
         check(len(qc) == 6 and all(int(r["assigned"]) > 0 for r in qc), "six section registrations")
+        if not legacy and profile in ("domains", "replay"):
+            check(all(r["coordinates"] == "saved" for r in qc)
+                  and sum(int(r["assigned"]) for r in qc) == 3250
+                  and sum(int(r["with_domain"]) for r in qc) == 2988,
+                  "6B saved coordinates and domain labels")
 
 
 def main():

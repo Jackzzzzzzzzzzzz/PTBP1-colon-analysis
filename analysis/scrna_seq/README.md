@@ -6,7 +6,7 @@ For the lightweight Python replay of archived IEC plots and the differential-exp
 
 ## Inputs
 
-The six colonic libraries are from [PRJNA1027348](https://www.ncbi.nlm.nih.gov/bioproject/PRJNA1027348). The workflow starts with STARsolo 2.7.11b outputs for mm10, GENCODE vM25, with `--soloFeatures Gene SJ`. Use the sample mapping in the original import script.
+The six colonic libraries are from [PRJNA1027348](https://www.ncbi.nlm.nih.gov/bioproject/PRJNA1027348). Start from [SRA reads](ALIGNMENT.md) or supply STARsolo 2.7.11b outputs for mm10, GENCODE vM25, with `--soloFeatures Gene SJ`. The [run manifest](../../metadata/scrna.tsv) follows the original gene and junction imports.
 
 | Mouse | SRA run | Gene counts |
 |---|---|---|
@@ -17,7 +17,7 @@ The six colonic libraries are from [PRJNA1027348](https://www.ncbi.nlm.nih.gov/b
 | KO2 | SRR26373168 | `data/scrna_seq/KO2/Gene/filtered/` |
 | KO3 | SRR26373169 | `data/scrna_seq/KO3/Gene/filtered/` |
 
-Each directory requires `matrix.mtx`, `barcodes.tsv`, and either `features.tsv` or `genes.tsv`, with gene symbols in column two. Gzip compression is supported. Use one copy of each file. See S9 for junction inputs. Read alignment settings beyond those specified in S6 are outside these scripts.
+Each directory requires `matrix.mtx`, `barcodes.tsv`, and either `features.tsv` or `genes.tsv`, with gene symbols in column two. Gzip compression is supported. Use one copy of each file. See [S9](SPLICING.md) for junction inputs.
 
 ## Restart from the original IEC Seurat object
 

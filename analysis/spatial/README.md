@@ -2,6 +2,8 @@
 
 Run from the repository root. Figure 5 and Supplementary Figures S9–S11 use the 15 retained mice in [visium.tsv](../../metadata/visium.tsv). KO_691 was excluded before fitting. Each sample is one mouse. The scripts process slices in their original image order.
 
+For raw reads, follow the [Space Ranger and STARsolo steps](../scrna_seq/ALIGNMENT.md). With saved annotations, use `python run.py domains` for [Figures 5G–I](DOMAINS.md) and [6B](UNROLLING.md#standalone-registration-and-figure-6b).
+
 ## Inputs for the first step
 
 Use one of the following paths. If all 15 filtered H5 files are present they take precedence.
@@ -22,6 +24,17 @@ Rscript analysis/spatial/00_export_annotations.R "/path/to/rds_folder"
 The exporter processes the two files independently, creating a new folder on the Desktop or in the input directory. It prints the output path and creates a ZIP if the system zip utility is available. It reads the originals without modifying them and leaves expression matrices and images out of the export. A missing file, unavailable scores or absent image data are reported in the console.
 
 Copy the exported tables into `data/spatial/`. Step 02 uses `domains_by_spot.tsv`. Step 06 uses `state_scores.tsv` when available, checking all 18,505 epithelial IDs and 11 state columns before normalization. Move that file aside to refit from the single-cell reference. Step 11 uses `visium_geometry.tsv` when the Space Ranger position and scale files are absent. For a domain-only geometry export, the archived coordinates must match all shared spot positions. When available, step 11 checks `original_unrolling.tsv` against the pooled spot IDs and uses the saved s,t coordinates. It also writes a comparison with the recomputed values. The optional `epithelial_spots.tsv` and `domain_umap.tsv` preserve original identifiers and coordinates for comparison.
+
+## Recover cell-state scores
+
+For Figures 6C–D and S11A,D, check for `state_scores.tsv` in the spot export first. The original crypt object may predate the label transfer. To get scores without recreating the large objects, open [00_recover_scores.R](00_recover_scores.R) in RStudio with Seurat 5 installed and click **Source**.
+
+1. The script opens `ST_Crypts.rds` in `~/rds._file` or asks you to select it. It checks the 18,505 original epithelial IDs and looks for saved scores.
+2. If needed, supply `SC_Chen_IEC_Subset_JZ_Reanalyzed.rds` with the full set of 5,955 IECs. The smaller TF subset cannot supply this reference. The script checks the original labels and recomputes the scores using the same functions as step 06.
+3. The console prints the destination of `PTBP1_scores_saved_*.zip` or `PTBP1_scores_recomputed_*.zip`, normally on the Desktop. The original files remain unchanged. If ZIP creation is unavailable, the verified TSV remains in the output folder.
+4. Place `state_scores.tsv` under `data/spatial/` beside the registration inputs. Run `python run.py profiles`. See [profile outputs](UNROLLING.md#standalone-state-profiles).
+
+Recomputed scores can differ from the historical mapping. The export logic has been checked with original IDs and simulated scores. A fresh transfer on the original Seurat objects is unverified.
 
 ## Optional reviewed epithelial labels
 
@@ -73,6 +86,6 @@ See [unrolling and WGCNA](UNROLLING.md) for steps 10–13 and [junction analyses
 
 Place the original 2,000-pixel-long-edge images in `data/spatial/he/<sample_id>.png` using IDs from [visium.tsv](../../metadata/visium.tsv). For example, rename the image from WT3_713 to `WT_713.png`. Omit KO 691. Steps 07 and [05](../lymphoid/05_reviewed_plots.py) draw spot maps alone if images are absent. With images, they overlay spots on the matching H&E. The source files stay unchanged.
 
-**Registration is approximate.** The replay uses archived spot coordinates with x increasing to the right and y downward. The original Space Ranger scale files were unavailable. [he_registration.tsv](../../metadata/he_registration.tsv) records the estimated long edge of the original frame. Multiply each spot coordinate by 2,000 divided by that edge to obtain the image position. Six estimates came from [transect projections](UNROLLING.md). The other nine maximize mean tissue stain around the spots over integer long edges of 2,000–2,450 pixels. Label assignment, ring distances and expression statistics are independent of the image registration.
+[he_registration.tsv](../../metadata/he_registration.tsv) records the original tissue image scale and spot diameter for each section. Multiply the full-resolution x and y coordinates by `tissue_hires_scalef` to place spots on the matching PNG. The origin is at the upper left. Registration affects the display only.
 
-Run `python analysis/spatial/he.py` with SciPy installed to repeat the image checks. This measures the fraction of pixels with green-channel intensity below 192 on an 8-bit scale in a 12 × 12 pixel neighborhood of each spot. The table reports the mean of that fraction (`stain`), the corresponding value with x and y exchanged (`swapped`), and the proportion of spots exceeding 15% stained area (`coverage`). Coverage ranged from 98.4% to 100% across the 15 slides. The stain-based long edges for the six transect sections differed from their projection estimates by at most three pixels. These are consistency checks. Exact registration requires the original Space Ranger metadata.
+Run `python analysis/spatial/he.py` to compare the exported epithelial geometry with the archived tissue coordinates and audit image orientation. All 18,505 shared positions match exactly. All 27,638 tissue spot centers fall within the 15 image frames. As an independent display check, 27,557 centers have more than 15% stained area within a 12 × 12 pixel neighborhood (green channel below 192). The table also records mean stained fraction with the original and swapped axes. These checks do not change any coordinates or spot assignments.

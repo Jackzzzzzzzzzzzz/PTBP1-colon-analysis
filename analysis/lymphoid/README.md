@@ -45,7 +45,7 @@ The Python script reads the labels in `results/lymphoid/foci.csv` and `compartme
 | `focus_markers.tsv` and `compartment_markers.tsv` | `class`, `gene`, `mean_CP10K`, `pct_detected` after equal mouse weighting | S13A, S13D |
 | `tissue_xy.tsv` | `cell`, `sample_id`, `original_coord_x`, `original_coord_y` | 7B, 7E, S13B |
 
-This route reuses saved embeddings and marker summaries. It writes seven PDFs under `results/lymphoid/replay/`. With the optional H&E images, spatial maps use [estimated per-section registration](../spatial/README.md#he-registration-for-the-replay-plots). Without these images, the script draws spot maps alone. The example section is WT 713, with a close-up of `slice14__F003` selected by matching the spot pattern to Figure 7E. The four pages of S13B cover all 15 mice.
+This route reuses saved embeddings and marker summaries. It writes seven PDFs under `results/lymphoid/replay/`. With the optional H&E images, spatial maps use [original per-section scales](../spatial/README.md#he-registration-for-the-replay-plots). Without these images, the script draws spot maps alone. The example section is WT 713, with a close-up of `slice14__F003` selected by matching the spot pattern to Figure 7E. The four pages of S13B cover all 15 mice.
 
 ## Reviewed inputs
 

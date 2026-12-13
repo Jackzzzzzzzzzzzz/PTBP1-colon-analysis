@@ -14,7 +14,7 @@ These scripts cover supplemental methods S9 and the junction analyses in S10. Ea
 
 Use WT1–WT3 and KO1–KO3 as single-cell folder names and the 15 IDs in [the Visium manifest](../../metadata/visium.tsv) for spatial folders. Each STARsolo matrix directory needs `matrix.mtx`, `barcodes.tsv` and `features.tsv`. Gzip files and a gene feature file named `genes.tsv` are also supported. Preserve the target if the SJ feature file is a symbolic link to `SJ.out.tab`. The first three SJ fields are chromosome, intron start and intron end. The second gene field is the mouse gene symbol. Use the same assembly and gene annotation for both assays.
 
-The starting point is the STARsolo matrix output. The authors used STARsolo 2.7.11b with `--soloFeatures Gene SJ` for scRNA-seq. For Visium, the spatial count and coordinate analysis uses Space Ranger. A separate STARsolo alignment with slide-matched barcodes is necessary for splice junctions. The original alignment commands and per-slide barcode whitelists are outside this repository.
+The starting point is the STARsolo matrix output. The authors used STARsolo 2.7.11b with `--soloFeatures Gene SJ` for scRNA-seq. For Visium, the spatial count and coordinate analysis uses Space Ranger. A separate STARsolo alignment with slide-matched barcodes is necessary for splice junctions. The [alignment scripts](ALIGNMENT.md) rebuild each local barcode whitelist from its filtered Space Ranger matrix and link the resulting STARsolo folders into the layout above.
 
 ## Run order
 

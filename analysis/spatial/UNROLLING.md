@@ -1,6 +1,6 @@
 # Spatial unrolling and co-expression
 
-Run these commands from the repository root after the tissue and domain scripts. The state profile step also needs the output from [06_transfer.R](06_transfer.R). WGCNA can run without state transfer.
+For the full Seurat workflow, run these commands from the repository root after the tissue and domain scripts. The state profile step also needs the output from [06_transfer.R](06_transfer.R). WGCNA can run without state transfer. Standalone options for [registration](#standalone-registration-and-figure-6b) and [state profiles](#standalone-state-profiles) are below.
 
 ```sh
 Rscript analysis/spatial/11_unroll.R
@@ -22,36 +22,55 @@ Supply one `data/spatial/transects/<sample_id>.csv` per section. Required column
 
 The original analysis scripts read exported endpoints. For a fresh annotation, add straight lines in anatomical order to Fiji ROI Manager and run [10_export_transects.ijm](10_export_transects.ijm). Save the ROI set separately. For an already tagged set, a same-named ZIP is accepted when no CSV is present. `RImageJROI::read.ijzip` reads straight lines named `AXIS_<order>_B1.roi` or `AXIS_<order>_B2.roi` at the archive root. B1 and B2 identify the serosal endpoint. Preserve the existing numeric IDs when using revised exports.
 
-The archived annotation sets include later insertions. The manuscript setting selects the contiguous IDs from 1 through the last ID in the table. This reconstruction follows the order supported by Figure 6B. For example, the 1,259-line WT_698 set reproduces the longitudinal positions of all 790 WT_698 markers, while a revision with 22 additional lines shifts the coordinate origin. In WT_713, the additional terminal line changes the length of the serosal path. Use `TRANSECT_SET=all Rscript analysis/spatial/11_unroll.R` to use every row of a new or revised export. Save results separately before changing modes.
+The archived transect CSVs contain later edits. By default, the script selects consecutive IDs from 1 through the last ID in the table below. These ranges most closely reproduce the submitted coordinates. Additional lines in WT_698 shift the proximal origin, and a terminal line in WT_713 changes the total serosal path length. To analyze every row of a revised export, run `TRANSECT_SET=all Rscript analysis/spatial/11_unroll.R`. This setting ignores saved coordinates. Save results separately before changing modes.
 
-| Section | Last ID retained | Estimated original long edge (px) |
-| --- | ---: | ---: |
-| WT_713 | 681 | 2193 |
-| WT_699 | 435 | 2175 |
-| WT_698 | 1259 | 2213 |
-| KO_685 | 296 | 2270 |
-| KO_709 | 424 | 2249 |
-| KO_697 | 383 | 2197 |
+| Section | Last ID retained | Assigned spots in saved map | With domain for 6B | Shared with fresh projection | Shared spots displaced by >0.001 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| WT_713 | 681 | 499 | 499 | 499 | 2 |
+| WT_699 | 435 | 654 | 654 | 654 | 0 |
+| WT_698 | 1259 | 791 | 790 | 791 | 0 |
+| KO_685 | 296 | 591 | 336 | 590 | 1 |
+| KO_709 | 424 | 529 | 523 | 529 | 5 |
+| KO_697 | 383 | 186 | 186 | 186 | 3 |
+| **Total** | **3,478** | **3,250** | **2,988** | **3,249** | **11** |
 
 ## Geometry and checks
 
-Provide `tissue_positions.csv` and `scalefactors_json.json` in each `data/spatial/<sample_id>/outs/spatial/` directory. Space Ranger provides the image scale and spot diameter. Alternatively, [step 00](00_export_annotations.R) exports `data/spatial/visium_geometry.tsv` from the original Seurat image slots. If this file contains only the six named domains, the script checks every shared position against the archived full-resolution coordinates before extending the image scale to the remaining epithelial spots.
+Step 11 reads the positions, image scale and spot diameter from `tissue_positions.csv` and `scalefactors_json.json` under `data/spatial/<sample_id>/outs/spatial/`. If these files are absent it uses `data/spatial/visium_geometry.tsv` exported from the original Seurat image slots by [step 00](00_export_annotations.R). The script checks shared positions against archived full-resolution coordinates when available. If the export contains only the six named domains, this check must pass before the section scale can be applied to remaining epithelial spots.
 
-The registration panels look for `tissue_hires_image.png` in the Space Ranger directory, then `data/spatial/he/<sample_id>.png`. All six recovered H&E images have a 2,000-pixel long edge. The names in the paired-point files match the original image names, and all endpoints fall within their respective images. The PNGs establish the annotation frame. Spot diameters and the transformation from full-resolution coordinates still require separate metadata. Without images or the R package `png`, the script still draws the transects and assignments. To avoid drawing through large unannotated gaps, the display breaks the boundary where either endpoint jumps more than both 12 spot radii and four median endpoint steps. These display breaks do not change the longitudinal distance calculation.
+The archived full-resolution coordinates also work with the original per-section scales and diameters in [he_registration.tsv](../../metadata/he_registration.tsv) when neither source is available. All 18,505 epithelial spot positions matched the original Seurat export exactly by spot ID. The 15 sample IDs agreed with the checkpoint's image assignments. These parameters apply only to the archived sections.
+
+The registration panels look for `tissue_hires_image.png` in the Space Ranger directory, then `data/spatial/he/<sample_id>.png`. All six H&E images have a 2,000-pixel long edge. The names in the paired-point files match the original image names and all endpoints fall inside the corresponding images. Without images or the R package `png`, the script still draws the transects and assignments. To avoid drawing through large unannotated gaps, the display breaks the boundary where either endpoint jumps more than both 12 spot radii and four median endpoint steps. These display breaks do not change the longitudinal distance calculation.
 
 For each in-tissue epithelial spot the code projects onto each line, retains projections in [0,1] with perpendicular distance at most 1.2 spot radii, then selects the nearest eligible line. Exact ties retain the first line. Cumulative serosal path length divided by total path length defines s. The fractional projection along the line defines t.
 
-**Saved coordinates.** If `data/spatial/original_unrolling.tsv` from step 00 exists, the manuscript setting uses its coordinates after verifying all pooled epithelial IDs, sample assignments, paired missing values, six-section membership and the [0,1] ranges. Step 11 still recomputes the geometry and saves per-spot comparisons under `registration/`. Missing historical transect IDs and distances stay missing. Move this table aside to use the recomputed coordinates with the original transect selection. The `all` setting always recomputes from every supplied line.
+### Submitted coordinates
 
-**Approximate checkpoint mode.** If both Space Ranger and Seurat geometry files are absent, the script warns and uses the original checkpoint coordinates. The estimated scale is 2,000 divided by the section's long edge above. The estimated radius is 0.325 times the median nearest-neighbor distance, following the original script's 65 µm diameter convention and a 100 µm pitch. The estimates apply only to these archived sections. Review `unroll_qc.csv` and the registration views before interpreting downstream profiles or module identities.
+If `data/spatial/original_unrolling.tsv` from step 00 exists, the default `manuscript` setting uses its coordinates after verifying all pooled epithelial IDs, sample assignments, paired missing values, six-section membership and the [0,1] ranges. Step 11 still projects spots independently and records the differences under `registration/*_comparison.csv`. Missing historical transect IDs and distances stay missing. To use fresh projections with the same transect selection, move this table aside.
 
-For a registration check without Seurat, combine the six CSVs with `data/lymphoid/tissue_xy.tsv` and `data/spatial/tissue_labels.tsv`. This workflow uses base R with those archived inputs. It writes to `results/spatial/registration_only/` and leaves the main results unchanged.
+Both saved and freshly projected maps assign 3,250 spots. One barcode in KO_685 differs between the sets. Of 3,249 shared spots, 11 have Euclidean displacement greater than 0.001 in (s,t). The saved map paired with the original domain labels reproduces all 2,988 markers in the submitted Figure 6B. Each marker had a unique match in the same mouse with the same domain color and displacement below 0.000086 in (s,t) when measured from the PDF.
+
+### Standalone registration and Figure 6B
+
+For registration without Seurat, use the six transect CSVs, `data/lymphoid/tissue_xy.tsv` and `data/spatial/tissue_labels.tsv`. Include `data/spatial/original_unrolling.tsv` for the submitted coordinates and `data/spatial/domains_by_spot.tsv` for the Figure 6B domain plot. The archived table workflow runs in base R. Install `png` to include the H&E underlays.
 
 ```sh
 Rscript analysis/spatial/11_unroll.R --coordinates-only
 ```
 
-The image dimensions were estimated by aligning projected Figure 6B marker positions to the nearest archived epithelial spots within each mouse. Median scale ratios implied integer image dimensions within 0.003 px. Using the archived inputs without saved coordinates or image scale factors, the reconstructed geometry assigned 3,250 spots before domain filtering. Of 2,988 plotted markers, 2,977 had distinct same-mouse candidates within 0.001 Euclidean distance in (s,t). This checks internal consistency because the plotted positions also informed registration. Use the original Space Ranger files to verify registration independently.
+This command writes `registration/`, `unroll_qc.csv`, `unrolled_spots.csv` and, when domain labels are available, `Fig6B_domains.pdf` under `results/spatial/registration_only/`. It leaves the main results unchanged.
+
+### Standalone state profiles
+
+With `data/spatial/state_scores.tsv` and `results/spatial/registration_only/unrolled_spots.csv` from step 11, run the following from the repository root. This route uses only base R and its standard packages. For the submitted coordinates, check that step 11 reports `saved` in the `coordinates` column of `unroll_qc.csv`. Fresh projections also work and may change the profiles.
+
+```sh
+Rscript analysis/spatial/12_state_profiles.R --scores-only
+```
+
+Use the complete score table exported by [00_recover_scores.R](00_recover_scores.R) or [00_export_annotations.R](00_export_annotations.R). It must contain `spot_id`, `sample_id` and the eleven `prediction.score.*` columns with their original names. Step 12 verifies the set of 18,505 epithelial spot IDs from all 15 mice before matching the six unrolled sections by spot ID. It checks sample and genotype labels and both coordinate ranges. The submitted map contributes 3,250 spots, including those without a domain assignment.
+
+The standalone run writes six PDFs for Figures 6C–D and S11A,D, `unrolled_scores.csv` and the three `score_bins_*.csv` tables to `results/spatial/scores_only/`. It uses the same normalization, bin summaries and smoothing as the full workflow, with base R graphics. Neither the full analysis outputs nor the step 11 registration files are overwritten.
 
 ## Analysis details
 

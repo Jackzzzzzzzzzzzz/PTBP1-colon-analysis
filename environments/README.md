@@ -43,5 +43,5 @@ python3.10 -m venv .venv-abundance
 export PYTHON_ABUNDANCE="$PWD/.venv-abundance/bin/python"
 ```
 
-The runner uses the current Python for other scripts. Set `RSCRIPT` to the executable path if R is outside your PATH. The earlier alignment software was STARsolo 2.7.11b and Space Ranger 3.0.1. The alignment and image-annotation steps are external. Fiji 1.54p can export the transect endpoints. The Prism archive reader uses the internal tables from Prism 11.0.2 projects without launching Prism.
+The runner uses the current Python for other scripts. Set `RSCRIPT` to the executable path if R is outside your PATH. The [raw-read scripts](../analysis/scrna_seq/ALIGNMENT.md) use STAR 2.7.11b, the SRA Toolkit and Space Ranger 3.0.1. The scripts require separate installations of those tools. Fiji 1.54p can export the transect endpoints. The Prism archive reader uses the internal tables from Prism 11.0.2 projects without launching Prism.
 
