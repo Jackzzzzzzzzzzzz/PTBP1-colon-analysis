@@ -17,13 +17,13 @@ Each guide describes the inputs, analysis steps and outputs for the main and sup
 
 ## Quick start
 
-Run the commands from the repository root with `python` (Python 3) and `Rscript` on your `PATH`. The Figure 7K example includes the fluorescence measurements and calibration standards. It requires no extra packages or data downloads.
+To reproduce [Figure 7K](analysis/validation/README.md) with the included data, run this command from the repository root. It requires only Python 3 and base R (`Rscript`).
 
 ```sh
 python run.py smoke
 ```
 
-The script writes the plot, calibration parameters, mouse-level concentrations and Welch test to `results/validation/permeability/`. At four hours, the expected mean difference in plasma FITC–dextran concentration between knockout (KO) and wild-type (WT) mice is **0.298 µg/mL** (KO minus WT, 95% CI 0.060–0.536).
+The plot and tables are saved to `results/validation/permeability/`.
 
 ## Reproduce figures from saved inputs
 
