@@ -1,0 +1,13 @@
+# Independent S15 environment. The original notebooks ran on Python 3.10.20.
+# Choose the appropriate CPU or CUDA build of PyTorch for your platform first.
+scanpy==1.11.5
+anndata==0.11.4
+h5py==3.16.0
+igraph==1.0.0
+leidenalg==0.12.0
+cell2location==0.1.5
+scvi-tools==1.3.3
+numpy
+scipy
+pandas>=2,<3
+matplotlib>=3.7

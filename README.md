@@ -1,25 +1,69 @@
 # PTBP1 colon analysis
 
-Analysis code accompanying the manuscript:
+Analysis and figure code for Zhang et al., **Loss of the RNA-binding protein PTBP1 in intestinal epithelial cells disrupts spatial organization of the mouse colonic mucosa**. [Read the preprint](https://doi.org/10.64898/2026.12.07.771985).
 
-**Epithelial PTBP1 loss disrupts colonic defense programs and spatial organization in mice**
+The study compares mice with intestinal epithelial *Ptbp1* deletion (KO) and controls (WT). The scripts cover the single-cell, Visium, lymphoid and experimental analyses. Each step reads named inputs and saves its outputs to disk. Run commands from the repository root.
 
-## Status
+## Start with an example
 
-This repository is being prepared. Analysis scripts, software requirements, and instructions will be added before public release.
+With Python 3 and R on your PATH, run
 
-## Analysis scope
+```sh
+python run.py smoke
+```
 
-- Single-cell RNA sequencing: preprocessing, epithelial cell states, differential expression, regulon analysis, and splice-junction analysis.
-- Spatial transcriptomics: preprocessing, tissue annotation, epithelial domains, spatial unrolling, and spatial co-expression analysis.
-- Lymphoid analyses: structure identification, frequency and size, compartment characterization, cell-abundance estimation, and surrounding spatial gene-expression patterns.
-- Experimental analyses: histology, qPCR, immunofluorescence, Western blotting, and intestinal permeability.
+This reproduces Figure 7K from the original self-contained FITC–dextran script. It exports the calibration, mouse-level concentrations and Welch test and checks the plasma difference of 0.298 µg/mL (95% CI 0.060–0.536). No study download or add-on package is required.
 
-## Data
+## Find an analysis
 
-- Spatial transcriptomics: GEO accession GSE352550; deposited, with public release pending.
-- Previously published single-cell RNA sequencing: BioProject PRJNA1027348.
+| Directory | Main figures | Contents |
+| --- | --- | --- |
+| [Single-cell RNA sequencing](analysis/scrna_seq/README.md) | 2–4 | IEC annotation, cell-state frequencies, regional and crypt-depth scores, trajectory, differential expression, regulons, [junctions and CLIP](analysis/scrna_seq/SPLICING.md) |
+| [Spatial transcriptomics](analysis/spatial/README.md) | 5–6 | Tissue and epithelial domains, expression, enrichment, splice junctions, label transfer, [unrolling and co-expression](analysis/spatial/UNROLLING.md) |
+| [Lymphoid structures](analysis/lymphoid/README.md) | 7A–J | Foci, compartments, pseudobulk analysis, [cell2location](analysis/lymphoid/ABUNDANCE.md) and [surrounding tissue](analysis/lymphoid/RINGS.md) |
+| [Experimental validation](analysis/validation/README.md) | 1, 3, 6E, 7K | Mouse phenotypes, histology, qPCR, immunofluorescence, Western blotting, permeability and supplementary-table checks |
 
-## Code availability
+## Reproduce figures from saved inputs
 
-Public release of the analysis code is planned upon acceptance of the manuscript.
+The [input guide](metadata/README.md) describes the archived tables, sparse matrix, coordinates and images. These are distributed separately from the scripts. Place the extracted `data/` folder beside `run.py`. Follow [software setup](environments/README.md) for Python 3.12, R and the optional R image reader.
+
+```sh
+python -m pip install -r environments/replay.txt
+python run.py replay --check
+python run.py replay
+```
+
+The replay runs 16 steps and writes PDFs, estimates and audit tables under `results/`. With the complete replay inputs, it generates 60 PDF files, including separate panels, section checks and alternate views of the same data. The original figure layouts, manual schematics, microscopy crops and slide annotations are outside the workflow.
+
+- The [IEC replay](analysis/scrna_seq/SCRNA_REPLAY.md) recomputes gene tests from the saved SCT assay. It recovers all 403 pooled genes in Table S2 and both directional counts for all eight Figure 3A rows. The Krt13⁺Clu⁺ row compares two states across genotypes. The genotype-restricted analysis is retained separately.
+- The measurement replay uses 420 observations from six Prism projects. PTBP1 nuclear intensity (1K) and qPCR (3D, S4C) require the additional measurements in the [assay guide](analysis/validation/README.md#optional-reconstruction-from-assay-measurements).
+- The spatial replay uses saved tissue labels and tests. The frequency analysis checks 93 foci across 15 sections and six exact permutation comparisons. H&E overlay scales are approximate. The six transect checks show the registration stage of Figure 6. Exact domain and state profiles require the original geometry, annotations and scores or their reconstruction. [Export small annotation tables](analysis/spatial/00_export_annotations.R) from the large Seurat objects locally.
+- The Table S1–S6 checks redraw summaries from the workbook. Recomputing junction usage requires STARsolo junction matrices. The B-cell comparison starts from mouse-level posterior summaries. Spatial detection and enrichment use saved per-mouse tests and GO margins. See the corresponding guides for fresh fits.
+
+## Run selected workflows
+
+`python run.py PROFILE --plan` prints the commands. `--check` tests input paths and interpreters. It does not load large data or check package versions. Omit the flag to run. Each step starts a new R or Python process. The runner stops on failure. Reruns can replace results with the same names, so keep separate output copies for different inputs.
+
+| Profile | Starting point |
+| --- | --- |
+| `smoke`, `tables`, `prism`, `iec` | Included example, submitted workbook, tidy mouse measurements or archived IEC inputs, respectively |
+| `frequencies` | Two local C022 tables for 7C and S13C |
+| `registration`, `core`, `replay` | Six transects alone with spot coordinates and tissue labels, the workbook and spatial summaries, or the complete replay inputs |
+| `scrna`, `regulons` | Six STARsolo filtered gene matrices. Add `--archived-iec` to start from the annotated IEC Seurat object. Regulons also require the original loom or cisTarget references. |
+| `spatial`, `lymphoid` | Space Ranger outputs or archived filtered counts and coordinates |
+| `unroll`, `wgcna` | Spatial inputs and six transect files. State transfer in `unroll` also needs the single-cell reference unless saved scores are provided. |
+| `splicing` | Single-cell and spatial gene and junction matrices, GENCODE vM25 and the PTBP1 CLIP export |
+| `abundance` | Chen reference and 15 Visium H5 matrices for a fresh model fit |
+| `rings` | Filtered count matrix and archived coordinates for new spatial tests |
+| `validation` | Per-assay measurement CSVs and the included FITC assay |
+| `all` | Full analysis from processed matrices and all assay CSVs. Includes cross-platform overlaps and computationally intensive model fitting. |
+
+Use `python run.py all --plan` to inspect the full run order. Fresh runs begin after alignment and image quantification. The complete raw-input workflow has not been executed end to end with every original file. Refit cluster labels, stochastic results, database releases and manual selections require review against the provided checkpoints.
+
+## Data access
+
+- Single-cell RNA sequencing, three mice per genotype — [BioProject PRJNA1027348](https://www.ncbi.nlm.nih.gov/bioproject/PRJNA1027348).
+- Visium, eight WT and seven KO sections retained — [GEO GSE352550](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE352550) and [BioProject PRJNA1552152](https://www.ncbi.nlm.nih.gov/bioproject/PRJNA1552152). Access follows the deposit release schedule.
+
+The [sample manifest](metadata/visium.tsv) identifies the three WT and three KO mice used for unrolling. Public sequencing deposits and derived figure inputs have different file formats. See each analysis guide for the expected files.
+

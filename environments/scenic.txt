@@ -1,0 +1,10 @@
+# Separate Python 3.10 environment for fresh network inference.
+numpy==1.23.5
+pandas==1.5.3
+scipy==1.10.1
+dask==2023.5.0
+distributed==2023.5.0
+numba==0.57.1
+pyscenic==0.12.1
+loompy==3.0.7
+h5py

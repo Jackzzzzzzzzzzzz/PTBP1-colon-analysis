@@ -48,3 +48,23 @@ po/*~
 
 # RStudio Connect folder
 rsconnect/
+
+
+# Inputs, bulky artifacts, local software and generated outputs
+/data/
+/results/
+__pycache__/
+*.py[cod]
+.venv*/
+.DS_Store
+.ipynb_checkpoints/
+*.h5
+*.h5ad
+*.loom
+*.rds
+*.RDS
+*.mtx*
+*.bam
+*.fastq*
+*.feather
+*.gtf*

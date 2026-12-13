@@ -1,0 +1,8 @@
+# Python 3.12. The loom extractor additionally uses h5py.
+numpy==2.3.5
+pandas==2.2.3
+scipy==1.17.0
+matplotlib==3.10.8
+openpyxl==3.1.5
+pillow==13.0.0
+h5py==3.16.0
